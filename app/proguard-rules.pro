@@ -5,3 +5,6 @@
 -dontwarn com.tuya.smart.**
 -keep class com.alibaba.fastjson.** { *; }
 -dontwarn com.alibaba.fastjson.**
+
+# Tuya's Matter lib (matter.jsontlv) references Gson, which the app doesn't ship or use
+-dontwarn com.google.gson.**

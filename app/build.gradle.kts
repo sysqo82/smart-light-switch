@@ -12,7 +12,7 @@ val localProperties = Properties().apply {
 
 android {
     namespace = "com.example.smartlightswitch"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.smartlightswitch"
@@ -21,8 +21,8 @@ android {
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 6
+        versionName = "1.5"
 
         // ─── Tuya / ThingClips credentials ───────────────────────────────────────
         // 1. Register at https://iot.tuya.com
@@ -38,6 +38,9 @@ android {
     packaging {
         jniLibs {
             pickFirsts += "lib/*/libc++_shared.so"
+            // Compress + extract .so files on install, so their APK zip offsets
+            // don't need 16 KB alignment (AGP 8.3 only aligns them to 4 KB)
+            useLegacyPackaging = true
         }
     }
 
@@ -57,6 +60,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -84,4 +88,6 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
+
+    testImplementation("junit:junit:4.13.2")
 }

@@ -21,13 +21,11 @@ import org.json.JSONObject
  * Key behaviour:
  *  - When trigger fires → cancel any existing timer for that rule → start a fresh countdown
  *  - When cancel condition fires before the timer expires → cancel the timer
- *  - Timers survive process death and Doze mode (backed by AlarmManager)
- *  - Active alarm IDs are tracked in-memory so the notification counter stays accurate
+ *  - Timers survive process death and Doze mode (see [AlarmRuleTimer])
  */
 class AutomationService : Service() {
 
-    // ruleId → true when an alarm is pending (used only for notification counter)
-    private val pendingTimers = HashSet<String>()
+    private val timer: RuleTimer by lazy { AlarmRuleTimer(this) }
 
     // devId   →  IThingDevice instance with a registered listener
     private val deviceInstances = HashMap<String, IThingDevice>()
@@ -68,7 +66,6 @@ class AutomationService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        pendingTimers.clear()
         deviceInstances.values.forEach { runCatching { it.unRegisterDevListener() } }
         deviceInstances.clear()
     }
@@ -98,7 +95,7 @@ class AutomationService : Service() {
             Log.d(TAG, "Watching device $devId")
         }
 
-        updateNotification(enabledRules.size, pendingTimers.size)
+        refreshNotification()
     }
 
     // ── DP event handling ──────────────────────────────────────────────────────
@@ -118,37 +115,20 @@ class AutomationService : Service() {
             val rawValue = dpMap[rule.triggerDp] ?: continue
             val dpBool = rawValue.asBooleanOrNull() ?: continue
 
-            when {
-                // ── Trigger fired → restart timer ──────────────────────────
-                dpBool == rule.triggerValue -> {
-                    cancelTimer(rule)
-                    val delayMs = rule.delayMinutes * 60_000L
+            when (RuleTimerFlow.onDp(rule, dpBool, timer)) {
+                RuleTimerFlow.Outcome.STARTED ->
                     Log.d(TAG, "Rule '${rule.name}' triggered. Timer: ${rule.delayMinutes} min")
-                    AutomationAlarmReceiver.schedule(this, rule, delayMs)
-                    pendingTimers.add(rule.id)
-                    updateNotification(
-                        AutomationRepository.getRules(this).count { it.enabled },
-                        pendingTimers.size
-                    )
-                }
-
-                // ── Cancel condition met → stop timer ──────────────────────
-                dpBool == rule.cancelValue && rule.cancelDp == rule.triggerDp
-                        && pendingTimers.contains(rule.id) -> {
+                RuleTimerFlow.Outcome.CANCELLED ->
                     Log.d(TAG, "Rule '${rule.name}' cancelled (device changed before timer)")
-                    cancelTimer(rule)
-                    updateNotification(
-                        AutomationRepository.getRules(this).count { it.enabled },
-                        pendingTimers.size
-                    )
-                }
+                RuleTimerFlow.Outcome.NONE -> continue
             }
+            refreshNotification()
         }
     }
 
-    private fun cancelTimer(rule: AutomationRule) {
-        AutomationAlarmReceiver.cancel(this, rule)
-        pendingTimers.remove(rule.id)
+    private fun refreshNotification() {
+        val enabledRules = AutomationRepository.getRules(this).filter { it.enabled }
+        updateNotification(enabledRules.size, enabledRules.count { timer.isRunning(it) })
     }
 
     // ── Notification ───────────────────────────────────────────────────────────
