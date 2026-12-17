@@ -69,9 +69,6 @@ google-services.json
 # Signing reports
 signingReport/
 
-# IntelliJ
-*.iml
-out/
 # mpeltonen/sbt-idea plugin
 .idea_modules/
 
