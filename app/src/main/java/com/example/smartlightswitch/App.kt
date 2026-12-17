@@ -8,6 +8,7 @@ class App : Application() {
         super.onCreate()
         // Initialize the Tuya/ThingClips SDK with your credentials from iot.tuya.com
         ThingHomeSdk.init(this, BuildConfig.TUYA_APP_KEY, BuildConfig.TUYA_APP_SECRET)
-        ThingHomeSdk.setDebugMode(BuildConfig.DEBUG)
+        // SDK debug mode floods logcat with verbose "Thing" logs
+        ThingHomeSdk.setDebugMode(false)
     }
 }
